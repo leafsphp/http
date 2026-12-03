@@ -47,7 +47,7 @@ class Headers
      */
     public static function all(bool $safeOutput = false): array
     {
-        if (class_exists('Leaf\Eien\Server') && PHP_SAPI === 'cli') {
+        if (PHP_SAPI === 'cli' && class_exists('Leaf\Eien\Server')) {
             return \Leaf\Config::getStatic('request.headers');
         }
 

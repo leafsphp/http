@@ -379,7 +379,7 @@ EOT;
 
         $this->send();
 
-        exit();
+        $this->halt();
     }
 
     /**
@@ -412,7 +412,7 @@ EOT;
             $url = str_replace('//', '/', app()->getBasePath() . $url);
         }
 
-        if (class_exists('Leaf\Eien\Server') && PHP_SAPI === 'cli') {
+        if (PHP_SAPI === 'cli' && class_exists('Leaf\Eien\Server')) {
             \Leaf\Config::set('response.redirect', [$url, $status]);
 
             return;
@@ -422,8 +422,26 @@ EOT;
         Headers::set('Location', $url, true, $status);
 
         if ($exit) {
-            exit($status);
+            $this->halt($status);
         }
+    }
+
+    /**
+     * Stop handling the current request.
+     *
+     * A worker keeps the app in memory between requests, so the process has to
+     * survive: there this throws Halt for the worker loop to catch. Everywhere
+     * else it exits as before.
+     *
+     * @param int $status The exit status, used outside worker mode
+     */
+    protected function halt(int $status = 0)
+    {
+        if (\class_exists('Leaf\Config', false) && \Leaf\Config::getStatic('worker')) {
+            throw new Halt();
+        }
+
+        exit($status);
     }
 
     /**
@@ -478,7 +496,7 @@ EOT;
      */
     public function withHeader($name, ?string $value = '', bool $replace = true, int $httpCode = 200): Response
     {
-        if (class_exists('Leaf\Eien\Server') && PHP_SAPI === 'cli') {
+        if (PHP_SAPI === 'cli' && class_exists('Leaf\Eien\Server')) {
             $this->headers = array_merge(
                 $this->headers,
                 is_array($name) ? $name : [$name => $value]
@@ -520,7 +538,7 @@ EOT;
     {
         $this->cookies[$name] = [$value, $expire ?? (time() + 604800)];
 
-        if (class_exists('Leaf\Eien\Server') && PHP_SAPI === 'cli') {
+        if (PHP_SAPI === 'cli' && class_exists('Leaf\Eien\Server')) {
             \Leaf\Config::set('response.cookies', $this->cookies);
         }
 
@@ -544,7 +562,7 @@ EOT;
 
         $this->cookies[$name] = ['', -1];
 
-        if (class_exists('Leaf\Eien\Server') && PHP_SAPI === 'cli') {
+        if (PHP_SAPI === 'cli' && class_exists('Leaf\Eien\Server')) {
             \Leaf\Config::set('response.cookies', $this->cookies);
         }
 
@@ -597,7 +615,7 @@ EOT;
      */
     public function sendHeaders(): Response
     {
-        if (class_exists('Leaf\Eien\Server') && PHP_SAPI === 'cli') {
+        if (PHP_SAPI === 'cli' && class_exists('Leaf\Eien\Server')) {
             \Leaf\Config::set('response.headers', $this->headers);
 
             return $this;
@@ -621,13 +639,13 @@ EOT;
      */
     public function sendCookies(): Response
     {
-        if (class_exists('Leaf\Eien\Server') && PHP_SAPI === 'cli') {
+        if (PHP_SAPI === 'cli' && class_exists('Leaf\Eien\Server')) {
             \Leaf\Config::set('response.cookies', $this->cookies);
 
             return $this;
         }
 
-        if (class_exists('Leaf\Http\Cookie')) {
+        if (!empty($this->cookies) && class_exists('Leaf\Http\Cookie')) {
             foreach ($this->cookies as $key => $value) {
                 Cookie::set($key, $value[0], ['expire' => $value[1]]);
             }

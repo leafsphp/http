@@ -62,7 +62,9 @@ class Request
      */
     public static function methodOverride()
     {
-        if ($method = static::headers('X-Http-Method-Override')) {
+        // read the one header directly: building the full header list just to
+        // look this up was the single most expensive step of routing a request
+        if ($method = ($_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ?? null)) {
             return strtoupper($method);
         }
 
