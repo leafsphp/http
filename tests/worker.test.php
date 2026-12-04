@@ -67,3 +67,7 @@ test('Halt is not caught by a catch for Exception', function () {
 
     expect($caughtAsException)->toBeFalse();
 });
+
+test('Halt::now ends the request from outside the response class', function () {
+    expect(fn () => Halt::now())->toThrow(Halt::class);
+});

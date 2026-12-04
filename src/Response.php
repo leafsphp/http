@@ -437,11 +437,7 @@ EOT;
      */
     protected function halt(int $status = 0)
     {
-        if (\class_exists('Leaf\Config', false) && \Leaf\Config::getStatic('worker')) {
-            throw new Halt();
-        }
-
-        exit($status);
+        Halt::now($status);
     }
 
     /**

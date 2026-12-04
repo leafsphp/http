@@ -18,4 +18,22 @@ namespace Leaf\Http;
  */
 class Halt extends \Error
 {
+    /**
+     * Stop handling the current request, from anywhere.
+     *
+     * In a worker this throws Halt for the worker loop to catch, so the
+     * booted app survives. Everywhere else it exits as PHP always has.
+     * Send the response first: nothing is output after this call.
+     *
+     * @param int $status The exit status, used outside worker mode
+     * @return never
+     */
+    public static function now(int $status = 0)
+    {
+        if (\class_exists('Leaf\Config', false) && \Leaf\Config::getStatic('worker')) {
+            throw new static();
+        }
+
+        exit($status);
+    }
 }
