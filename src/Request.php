@@ -37,6 +37,12 @@ class Request
     public function __construct()
     {
         static::$validator = new \Leaf\Form();
+
+        // a worker builds a new request object for every request it serves,
+        // so errors left by the previous request end here
+        if (\class_exists('Leaf\Config', false) && \Leaf\Config::getStatic('worker')) {
+            static::$errors = [];
+        }
     }
 
     /**
@@ -490,6 +496,9 @@ class Request
     {
         $file = static::files($key);
 
+        // errors() should describe this upload, not an earlier one
+        unset(static::$errors['upload']);
+
         if (!$file) {
             static::$errors['upload'] = 'No file was uploaded.';
 
@@ -500,13 +509,19 @@ class Request
             $uploadedFiles = [];
 
             foreach ($file['name'] as $fileKey => $image) {
-                $uploadedFiles[] = \Leaf\FS\File::upload([
+                $uploaded = \Leaf\FS\File::upload([
                     'name' => $file['name'][$fileKey],
                     'type' => $file['type'][$fileKey],
                     'tmp_name' => $file['tmp_name'][$fileKey],
                     'error' => $file['error'][$fileKey],
                     'size' => $file['size'][$fileKey],
                 ], $destination, $config);
+
+                if ($uploaded === false) {
+                    static::recordUploadError();
+                }
+
+                $uploadedFiles[] = $uploaded;
             }
 
             return $uploadedFiles;
@@ -538,7 +553,20 @@ class Request
             $config
         );
 
+        if ($uploadedFile === false) {
+            static::recordUploadError();
+        }
+
         return $uploadedFile;
+    }
+
+    /**
+     * Copy the file system's reason for a failed upload into the request
+     * errors, so request()->errors() can report it
+     */
+    protected static function recordUploadError(): void
+    {
+        static::$errors['upload'] = \Leaf\FS\File::errors()['upload'] ?? 'Unable to upload file';
     }
 
     /**
@@ -880,8 +908,7 @@ class Request
         return array_merge(
             static::$errors,
             static::$validator ? static::$validator->errors() : [],
-            class_exists('\Leaf\Auth') ? static::auth()->errors() : [],
-            \Leaf\FS\File::errors()
+            class_exists('\Leaf\Auth') ? static::auth()->errors() : []
         );
     }
 }
