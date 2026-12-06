@@ -121,3 +121,50 @@ test('files returns one, many, or all uploaded files', function () {
     expect(Request::files(['avatar', 'missing']))->toBe(['avatar' => ['name' => 'me.png'], 'missing' => null]);
     expect(Request::files())->toHaveKeys(['avatar', 'doc']);
 });
+
+test('errors reports why the file system refused an upload', function () {
+    fakeRequest();
+
+    $_FILES = ['avatar' => [
+        'name' => 'big.png',
+        'type' => 'image/png',
+        'tmp_name' => '/tmp/does-not-matter',
+        'error' => 0,
+        'size' => 5000,
+    ]];
+
+    expect(Request::upload('avatar', sys_get_temp_dir(), ['maxSize' => 100]))->toBeFalse();
+    expect(Request::errors()['upload'] ?? null)->toBe('File size exceeds maximum size');
+});
+
+test('errors includes the extension failure raised by Request::upload itself', function () {
+    fakeRequest();
+
+    $_FILES = ['doc' => ['name' => 'run.exe', 'type' => 'application/x-msdownload', 'tmp_name' => '/tmp/x', 'error' => 0, 'size' => 10]];
+
+    expect(Request::upload('doc', sys_get_temp_dir(), ['extensions' => ['pdf']]))->toBeFalse();
+    expect(Request::errors())->toHaveKey('upload');
+});
+
+test('errors leaves out file system errors that have nothing to do with an upload', function () {
+    fakeRequest();
+
+    $_FILES = [];
+
+    \Leaf\FS\File::read(sys_get_temp_dir() . '/leaf-http-no-such-file-' . uniqid());
+
+    expect(\Leaf\FS\File::errors())->toHaveKey('file');
+    expect(Request::errors())->not->toHaveKey('file');
+});
+
+test('an upload error from an earlier upload does not outlive the next upload', function () {
+    fakeRequest();
+
+    $_FILES = ['avatar' => ['name' => 'big.png', 'type' => 'image/png', 'tmp_name' => '/tmp/x', 'error' => 0, 'size' => 5000]];
+
+    Request::upload('avatar', sys_get_temp_dir(), ['maxSize' => 100]);
+    expect(Request::errors())->toHaveKey('upload');
+
+    Request::upload('missing', sys_get_temp_dir());
+    expect(Request::errors()['upload'])->toBe('No file was uploaded.');
+});

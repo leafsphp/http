@@ -71,3 +71,26 @@ test('Halt is not caught by a catch for Exception', function () {
 test('Halt::now ends the request from outside the response class', function () {
     expect(fn () => Halt::now())->toThrow(Halt::class);
 });
+
+test('a new request in a worker starts without the previous request\'s errors', function () {
+    $_FILES = [];
+
+    \Leaf\Http\Request::upload('missing', sys_get_temp_dir());
+    expect(\Leaf\Http\Request::errors())->toHaveKey('upload');
+
+    // the worker loop builds a new request object for the next request
+    new \Leaf\Http\Request();
+
+    expect(\Leaf\Http\Request::errors())->not->toHaveKey('upload');
+});
+
+test('outside a worker, building a request object leaves errors alone', function () {
+    \Leaf\Config::set('worker', false);
+    $_FILES = [];
+
+    \Leaf\Http\Request::upload('missing', sys_get_temp_dir());
+
+    new \Leaf\Http\Request();
+
+    expect(\Leaf\Http\Request::errors())->toHaveKey('upload');
+});
